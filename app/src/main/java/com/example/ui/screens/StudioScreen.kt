@@ -60,10 +60,12 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.ColorGradeSettings
 import com.example.data.HdrProfile
+import com.example.data.LogColorSpace
 import com.example.data.PreviewMode
 import com.example.ui.components.FrameSplitComparator
 import com.example.ui.components.GradingSlidersPanel
 import com.example.ui.components.HeroSplitBanner
+import com.example.ui.components.LogProfileCarousel
 import com.example.ui.components.LuminanceWaveformCard
 import com.example.ui.components.ProfileSelectorCarousel
 import com.example.ui.components.SourceMetadataStrip
@@ -82,6 +84,7 @@ fun StudioScreen(
     uiState: StudioUiState,
     onPickVideo: () -> Unit,
     onSelectProfile: (HdrProfile) -> Unit,
+    onSelectLogSpace: (LogColorSpace) -> Unit,
     onResetGrade: () -> Unit,
     onUpdateSettings: ((ColorGradeSettings) -> ColorGradeSettings) -> Unit,
     onSplitChange: (Float) -> Unit,
@@ -229,6 +232,7 @@ fun StudioScreen(
                                         targetNits = uiState.settings.targetNits,
                                         aspectRatio = selectedVideo.aspectRatio,
                                         onSplitChange = onSplitChange,
+                                        inputLog = uiState.settings.inputLog,
                                     )
                                     if (selectedVideo.durationMs > 500L) {
                                         Row(
@@ -280,6 +284,24 @@ fun StudioScreen(
                         waveform = uiState.waveform,
                         targetNits = uiState.settings.targetNits,
                     )
+
+                    // Cinema Log Input Transform (Apple Log, Samsung Log, S-Log3, C-Log2, V-Log, D-Log M, LogC3)
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = "INPUT LOG TRANSFORM",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LogProfileCarousel(
+                            selectedLog = uiState.settings.inputLog,
+                            onSelectLog = onSelectLogSpace,
+                        )
+                        Text(
+                            text = uiState.settings.inputLog.description,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
 
                     // Profile Selector
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -487,22 +509,22 @@ private fun EmptyHeroStudio(
         ) {
             FeatureHighlightTile(
                 icon = Icons.Rounded.AutoAwesome,
-                title = "Vision PQ",
-                subtitle = "ST 2084 curve",
+                title = "Cinema Log",
+                subtitle = "Apple · Samsung",
                 accent = CinemaAmber,
                 modifier = Modifier.weight(1f),
             )
             FeatureHighlightTile(
-                icon = Icons.Rounded.Hd,
-                title = "BT.2020",
-                subtitle = "Wide gamut",
+                icon = Icons.Rounded.Tune,
+                title = "GPU Denoise",
+                subtitle = "Luma · Chroma",
                 accent = PrismCyan,
                 modifier = Modifier.weight(1f),
             )
             FeatureHighlightTile(
                 icon = Icons.Rounded.MovieCreation,
                 title = "HEVC 10-bit",
-                subtitle = "Hardware GPU",
+                subtitle = "4K60 HDR",
                 accent = SpectralViolet,
                 modifier = Modifier.weight(1f),
             )

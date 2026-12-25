@@ -89,6 +89,7 @@ import com.example.R
 import com.example.data.DeviceHdrCapabilities
 import com.example.data.ExportState
 import com.example.data.HdrProfile
+import com.example.data.LogColorSpace
 import com.example.data.VideoMetadata
 import com.example.data.WaveformData
 import com.example.ui.theme.AlertCoral
@@ -284,6 +285,7 @@ fun FrameSplitComparator(
     targetNits: Int,
     aspectRatio: Float,
     onSplitChange: (Float) -> Unit,
+    inputLog: LogColorSpace = LogColorSpace.REC_709,
     modifier: Modifier = Modifier,
 ) {
     BoxWithConstraints(
@@ -350,7 +352,11 @@ fun FrameSplitComparator(
                 .padding(10.dp),
         )
         MonitorCornerBadge(
-            text = "${profile.badge} · ${targetNits}n",
+            text = if (inputLog.isLogInput) {
+                "${inputLog.badge} → ${profile.badge} · ${targetNits}n"
+            } else {
+                "${profile.badge} · ${targetNits}n"
+            },
             accent = CinemaAmber,
             modifier = Modifier
                 .align(Alignment.TopEnd)

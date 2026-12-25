@@ -8,11 +8,11 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
 import com.example.data.AppearancePreferences
 import com.example.data.AppearanceSettings
-import com.example.data.CameraRecordingConfig
 import com.example.data.ColorGradeSettings
 import com.example.data.DeviceHdrCapabilities
 import com.example.data.ExportState
 import com.example.data.HdrProfile
+import com.example.data.LogColorSpace
 import com.example.data.MainTab
 import com.example.data.OutputCodec
 import com.example.data.OutputFps
@@ -23,7 +23,6 @@ import com.example.data.WaveformData
 import com.example.data.local.ConversionRecord
 import com.example.data.local.ConversionRepository
 import com.example.data.local.PrismDatabase
-import com.example.media.CameraRecordingResult
 import com.example.media.DeviceHdrInspector
 import com.example.media.HdrPreviewProcessor
 import com.example.media.HdrVideoExporter
@@ -58,7 +57,6 @@ data class StudioUiState(
     val showOutputSheet: Boolean = false,
     val showAppearanceSheet: Boolean = false,
     val appearance: AppearanceSettings = AppearanceSettings(),
-    val cameraConfig: CameraRecordingConfig = CameraRecordingConfig(),
     val snackbarMessage: String? = null,
 )
 
@@ -153,12 +151,38 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
             state.copy(
                 selectedProfile = profile,
                 settings = profile.defaultSettings.copy(
+                    inputLog = preserved.inputLog,
+                    logStrength = preserved.logStrength,
+                    denoise = preserved.denoise,
+                    chromaDenoise = preserved.chromaDenoise,
+                    sharpness = preserved.sharpness,
+                    clarity = preserved.clarity,
+                    tint = preserved.tint,
+                    vignette = preserved.vignette,
+                    filmGrain = preserved.filmGrain,
+                    matteFade = preserved.matteFade,
                     codec = preserved.codec,
                     resolution = preserved.resolution,
                     outputFps = preserved.outputFps,
                     keepAudio = preserved.keepAudio,
                     prefer10BitHdr = preserved.prefer10BitHdr,
                     visionPqBypass = preserved.visionPqBypass,
+                ),
+            )
+        }
+        scheduleGradeUpdate(immediate = true)
+    }
+
+    fun selectLogColorSpace(logSpace: LogColorSpace) {
+        _uiState.update { state ->
+            state.copy(
+                settings = state.settings.copy(
+                    inputLog = logSpace,
+                    logStrength = if (logSpace.isLogInput && state.settings.logStrength < 0.05f) {
+                        1.0f
+                    } else {
+                        state.settings.logStrength
+                    },
                 ),
             )
         }
@@ -423,40 +447,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
 
     fun loadExportedVideoForPreview(record: ConversionRecord) {
         onVideoSelected(Uri.parse(record.outputUri))
-    }
-
-    fun updateCameraConfig(transform: (CameraRecordingConfig) -> CameraRecordingConfig) {
-        _uiState.update { it.copy(cameraConfig = transform(it.cameraConfig)) }
-    }
-
-    fun saveCameraRecording(result: CameraRecordingResult) {
-        val isHdr = result.encoderProfileLabel.contains("Main10", ignoreCase = true)
-        viewModelScope.launch {
-            repository.saveRecord(
-                ConversionRecord(
-                    title = result.fileName,
-                    sourceUri = result.outputUriString,
-                    outputUri = result.outputUriString,
-                    profileId = "camera_${result.targetFps}",
-                    profileTitle = result.pathHudLabel,
-                    width = result.width,
-                    height = result.height,
-                    durationMs = result.durationMs,
-                    outputSizeBytes = result.outputSizeBytes,
-                    colorSpaceLabel = if (isHdr) "BT.2020" else "BT.709",
-                    transferLabel = if (isHdr) "ST 2084 PQ" else "SDR Gamma",
-                    bitDepthLabel = if (isHdr) "10-bit" else "8-bit",
-                    targetNits = if (isHdr) 1000 else 100,
-                    usedTrueHdrEncoding = isHdr,
-                    encoderSummary = "${result.encoderProfileLabel} · ${result.pathHudLabel}",
-                ),
-            )
-            _uiState.update {
-                it.copy(
-                    snackbarMessage = "Saved ${result.pathHudLabel} (${result.width}×${result.height})",
-                )
-            }
-        }
     }
 
     override fun onCleared() {

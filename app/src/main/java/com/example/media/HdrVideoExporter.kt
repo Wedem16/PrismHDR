@@ -87,7 +87,8 @@ class HdrVideoExporter(private val context: Context) {
 
         val resTag = settings.resolution.maxShortSide?.let { "_${it}p" } ?: ""
         val fpsTag = settings.outputFps.fpsValue?.let { "_${it}fps" } ?: ""
-        val fileName = "${baseName}_${profile.id}${resTag}${fpsTag}_$timestamp.mp4"
+        val logTag = if (settings.inputLog.isLogInput) "_${settings.inputLog.id}" else ""
+        val fileName = "${baseName}${logTag}_${profile.id}${resTag}${fpsTag}_$timestamp.mp4"
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val tempOutputFile = File(exportDir, fileName)
@@ -98,18 +99,20 @@ class HdrVideoExporter(private val context: Context) {
         val fpsLabel = settings.outputFps.fpsValue?.let {
             if (isFrameBoosting) " · Synthesized ${it}fps" else " · ${it}fps"
         } ?: ""
+        val logLabel = if (settings.inputLog.isLogInput) " · ${settings.inputLog.shortLabel} Decode" else ""
+        val denoiseLabel = if (settings.denoise > 0.05f || settings.chromaDenoise > 0.05f) " · Denoised" else ""
 
         val encoderNote = when {
             targetTrueHdr && settings.visionPqBypass && !capabilities.supportsDolbyVisionEncoder ->
-                "Vision PQ Bypass via 10-bit HEVC HDR (${capabilities.hevcEncoderName})$upscaleLabel$fpsLabel"
+                "Vision PQ Bypass via 10-bit HEVC HDR (${capabilities.hevcEncoderName})$logLabel$denoiseLabel$upscaleLabel$fpsLabel"
             targetTrueHdr ->
-                "Hardware 10-bit HEVC HDR mastering (${capabilities.hevcEncoderName})$upscaleLabel$fpsLabel"
+                "Hardware 10-bit HEVC HDR mastering (${capabilities.hevcEncoderName})$logLabel$denoiseLabel$upscaleLabel$fpsLabel"
             useHevc && settings.visionPqBypass && capabilities.canAttemptTrueHdrExport ->
-                "Vision PQ Bypass · HDR10+ encoder ready (SDR→PQ master)$upscaleLabel$fpsLabel"
+                "Vision PQ Bypass · HDR10+ encoder ready (SDR→PQ master)$logLabel$denoiseLabel$upscaleLabel$fpsLabel"
             useHevc ->
-                "HEVC H.265 cinema-graded master (${profile.colorSpaceLabel} look)$upscaleLabel$fpsLabel"
+                "HEVC H.265 cinema-graded master (${profile.colorSpaceLabel} look)$logLabel$denoiseLabel$upscaleLabel$fpsLabel"
             else ->
-                "H.264 AVC high-bitrate cinema-graded master$upscaleLabel$fpsLabel"
+                "H.264 AVC high-bitrate cinema-graded master$logLabel$denoiseLabel$upscaleLabel$fpsLabel"
         }
 
         val shouldKeepHdr = (settings.prefer10BitHdr || settings.visionPqBypass) && metadata.isAlreadyHdr

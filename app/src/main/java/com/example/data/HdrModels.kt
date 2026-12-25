@@ -117,41 +117,92 @@ enum class OutputFps(val label: String, val shortLabel: String, val fpsValue: In
     FPS_60("60 fps (Smooth)", "60 fps", 60),
 }
 
+/**
+ * Cinema Log input color-space / transfer curve transforms decoded mathematically
+ * before applying HDR tone expansion, denoise, and mastering curves.
+ */
+enum class LogColorSpace(
+    val id: String,
+    val shortLabel: String,
+    val brandLabel: String,
+    val badge: String,
+    val shaderIndex: Int,
+    val description: String,
+) {
+    REC_709(
+        id = "rec709",
+        shortLabel = "Rec.709",
+        brandLabel = "Standard",
+        badge = "STD",
+        shaderIndex = 0,
+        description = "Standard SDR/HDR input. Bypasses Log curve decoding.",
+    ),
+    APPLE_LOG(
+        id = "apple_log",
+        shortLabel = "Apple Log",
+        brandLabel = "iPhone Pro",
+        badge = "APL",
+        shaderIndex = 1,
+        description = "Decodes Apple Log (iPhone 15/16 Pro) wide dynamic range into balanced linear scene light.",
+    ),
+    SAMSUNG_LOG(
+        id = "samsung_log",
+        shortLabel = "Samsung Log",
+        brandLabel = "Galaxy S",
+        badge = "SAM",
+        shaderIndex = 2,
+        description = "Decodes Samsung Log / APV flat footage with lifted shadow detail and clean highlights.",
+    ),
+    SONY_SLOG3(
+        id = "slog3",
+        shortLabel = "S-Log3",
+        brandLabel = "Sony FX/α",
+        badge = "SL3",
+        shaderIndex = 3,
+        description = "Official Sony S-Log3 / S-Gamut3.Cine logarithmic decode for cinema latitude.",
+    ),
+    CANON_CLOG2(
+        id = "clog2",
+        shortLabel = "C-Log2",
+        brandLabel = "Canon Cinema",
+        badge = "CL2",
+        shaderIndex = 4,
+        description = "Official Canon Log 2 inverse transfer curve retaining deep shadow texture.",
+    ),
+    PANASONIC_VLOG(
+        id = "vlog",
+        shortLabel = "V-Log",
+        brandLabel = "Lumix",
+        badge = "VLG",
+        shaderIndex = 5,
+        description = "Official Panasonic V-Log inverse decode tuned for natural skin tones.",
+    ),
+    DJI_DLOG_M(
+        id = "dlog_m",
+        shortLabel = "D-Log M",
+        brandLabel = "DJI Pocket/Air",
+        badge = "DLM",
+        shaderIndex = 6,
+        description = "Unpacks DJI D-Log M 10-bit drone and Osmo footage with crisp sky roll-off.",
+    ),
+    ARRI_LOGC3(
+        id = "logc3",
+        shortLabel = "LogC3",
+        brandLabel = "ARRI EI 800",
+        badge = "LC3",
+        shaderIndex = 7,
+        description = "Official ARRI LogC3 (EI 800) film-style decode with organic highlight shoulder.",
+    ),
+    ;
+
+    val isLogInput: Boolean get() = this != REC_709
+}
+
 enum class MainTab(val labelResName: String) {
     STUDIO("Studio"),
-    CAMERA("Camera"),
     LIBRARY("Library"),
     DEVICE("Device"),
 }
-
-enum class CameraCapturePath(val hudLabel: String) {
-    IDLE("STANDBY"),
-    NATIVE_4K60("NATIVE 4K60"),
-    HIGHSPEED_60("HIGHSPEED 60"),
-    GPU_UPSCALE_4K60("GPU UPSCALE 4K60"),
-    NATIVE_4K30("NATIVE 4K30"),
-    NATIVE_1080P("NATIVE 1080P"),
-}
-
-enum class CameraResolution(val label: String, val width: Int, val height: Int) {
-    UHD_4K("4K", 3840, 2160),
-    FHD_1080("1080p", 1920, 1080),
-}
-
-enum class CameraTargetFps(val label: String, val fps: Int) {
-    FPS_60("60 fps", 60),
-    FPS_30("30 fps", 30),
-}
-
-@Immutable
-data class CameraRecordingConfig(
-    val resolution: CameraResolution = CameraResolution.UHD_4K,
-    val targetFps: CameraTargetFps = CameraTargetFps.FPS_60,
-    val visionPqHdr: Boolean = true,
-    val bitrateMbps: Int = 65,
-    val useFrontCamera: Boolean = false,
-    val recordAudio: Boolean = true,
-)
 
 enum class PreviewMode {
     COMPARE,
@@ -160,14 +211,23 @@ enum class PreviewMode {
 
 @Immutable
 data class ColorGradeSettings(
+    val inputLog: LogColorSpace = LogColorSpace.REC_709,
+    val logStrength: Float = 1.0f,     // 0.0 .. 1.0 Log decode blend
     val exposureEv: Float = 0.25f,     // -1.0 .. +1.0 EV
     val contrast: Float = 0.28f,       // -0.5 .. +0.6
     val highlights: Float = 0.34f,     // -0.5 .. +0.8
     val shadows: Float = -0.22f,       // -0.6 .. +0.6
     val saturation: Float = 0.24f,     // -0.5 .. +0.8
-    val warmth: Float = 0.08f,         // -0.5 .. +0.5
+    val warmth: Float = 0.08f,         // -0.5 .. +0.5 (Temperature)
+    val tint: Float = 0.0f,            // -0.5 .. +0.5 (Green <-> Magenta)
     val gamutExpand: Float = 0.55f,    // 0.0 .. 1.0
-    val sharpness: Float = 0.28f,      // 0.0 .. 1.0 (unsharp detail / 4K upscale clarity)
+    val denoise: Float = 0.0f,         // 0.0 .. 1.0 (Bilateral luma/spatial denoise)
+    val chromaDenoise: Float = 0.0f,   // 0.0 .. 1.0 (Shadow color-noise cleanup)
+    val sharpness: Float = 0.28f,      // 0.0 .. 1.0 (Unsharp detail / 4K upscale clarity)
+    val clarity: Float = 0.0f,         // -0.5 .. +1.0 (Midtone micro-contrast)
+    val vignette: Float = 0.0f,        // 0.0 .. 1.0 (Optical edge falloff)
+    val filmGrain: Float = 0.0f,       // 0.0 .. 1.0 (35mm organic grain)
+    val matteFade: Float = 0.0f,       // 0.0 .. 0.6 (Soft lifted cinema blacks)
     val targetNits: Int = 1000,        // 400, 600, 800, 1000, 1200, 1600
     val codec: OutputCodec = OutputCodec.HEVC_H265,
     val resolution: OutputResolution = OutputResolution.ORIGINAL,
