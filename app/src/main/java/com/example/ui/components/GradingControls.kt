@@ -205,6 +205,15 @@ fun GradingSlidersPanel(
                 testTag = "slider_warmth",
                 onValueChange = { v -> onSettingsChange { it.copy(warmth = v) } },
             )
+            PrecisionSliderRow(
+                label = "Detail & 4K Clarity",
+                valueText = "${(settings.sharpness * 100f).toInt()}%",
+                value = settings.sharpness,
+                valueRange = 0f..1f,
+                accent = SignalEmerald,
+                testTag = "slider_sharpness",
+                onValueChange = { v -> onSettingsChange { it.copy(sharpness = v) } },
+            )
         }
     }
 }
@@ -340,18 +349,18 @@ fun OutputSettingsSheet(
                 }
             }
 
-            // Resolution
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            // Resolution (supports true GPU upscaling to 2K / 4K UHD)
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "EXPORT RESOLUTION",
+                    text = "EXPORT RESOLUTION (SUPPORTS 4K UPSCALE)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
-                Row(
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    OutputResolution.entries.forEach { res ->
+                    items(OutputResolution.entries) { res ->
                         FilterChip(
                             selected = settings.resolution == res,
                             onClick = { onSelectResolution(res) },
@@ -364,12 +373,19 @@ fun OutputSettingsSheet(
                         )
                     }
                 }
+                if (settings.resolution == OutputResolution.UHD_4K || settings.resolution == OutputResolution.QHD_1440) {
+                    Text(
+                        text = "Real GPU upscale to ${settings.resolution.shortLabel} (${settings.resolution.maxShortSide}p) with 4-tap unsharp-mask clarity enhancement.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SpectralViolet,
+                    )
+                }
             }
 
             // Target Frame Rate (FPS)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "FRAME RATE (FPS)",
+                    text = "FRAME RATE (REAL 60FPS SYNTHESIS)",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -394,6 +410,13 @@ fun OutputSettingsSheet(
                             modifier = Modifier.testTag("fps_chip_${fps.name.lowercase()}"),
                         )
                     }
+                }
+                if (settings.outputFps == OutputFps.FPS_60) {
+                    Text(
+                        text = "When source is 24/30 fps, PrismHDR synthesizes smooth intermediate frames on the GPU so the exported file truly outputs 60 fps.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = SignalEmerald,
+                    )
                 }
             }
 

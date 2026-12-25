@@ -104,8 +104,10 @@ enum class OutputCodec(val label: String, val shortLabel: String) {
 
 enum class OutputResolution(val label: String, val shortLabel: String, val maxShortSide: Int?) {
     ORIGINAL("Original Resolution", "Source", null),
+    HD_720("720p HD", "720p", 720),
     FHD_1080("1080p Full HD", "1080p", 1080),
-    HD_720("720p HD Fast", "720p", 720),
+    QHD_1440("2K QHD (Upscale)", "2K", 1440),
+    UHD_4K("4K UHD (Upscale)", "4K", 2160),
 }
 
 enum class OutputFps(val label: String, val shortLabel: String, val fpsValue: Int?) {
@@ -135,6 +137,7 @@ data class ColorGradeSettings(
     val saturation: Float = 0.24f,     // -0.5 .. +0.8
     val warmth: Float = 0.08f,         // -0.5 .. +0.5
     val gamutExpand: Float = 0.55f,    // 0.0 .. 1.0
+    val sharpness: Float = 0.28f,      // 0.0 .. 1.0 (unsharp detail / 4K upscale clarity)
     val targetNits: Int = 1000,        // 400, 600, 800, 1000, 1200, 1600
     val codec: OutputCodec = OutputCodec.HEVC_H265,
     val resolution: OutputResolution = OutputResolution.ORIGINAL,

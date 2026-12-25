@@ -42,6 +42,8 @@ data class ExportCallbackResult(
     val outputUriString: String,
     val fileName: String,
     val outputSizeBytes: Long,
+    val outputWidth: Int,
+    val outputHeight: Int,
     val usedTrueHdrPath: Boolean,
     val encoderNote: String,
 )
@@ -79,26 +81,35 @@ class HdrVideoExporter(private val context: Context) {
             .replace(Regex("[^A-Za-z0-9_-]"), "_")
             .take(28)
             .ifBlank { "Clip" }
+        val (outW, outH) = computeOutputDimensions(metadata, settings.resolution, capabilities)
+        val isUpscaling = outW * outH > metadata.width * metadata.height && metadata.width > 0 && metadata.height > 0
+        val isFrameBoosting = settings.outputFps.fpsValue?.let { it > metadata.frameRate + 2f } == true
+
+        val resTag = settings.resolution.maxShortSide?.let { "_${it}p" } ?: ""
         val fpsTag = settings.outputFps.fpsValue?.let { "_${it}fps" } ?: ""
-        val fileName = "${baseName}_${profile.id}${fpsTag}_$timestamp.mp4"
+        val fileName = "${baseName}_${profile.id}${resTag}${fpsTag}_$timestamp.mp4"
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val tempOutputFile = File(exportDir, fileName)
         if (tempOutputFile.exists()) tempOutputFile.delete()
         activeTempFile = tempOutputFile
 
-        val fpsLabel = settings.outputFps.fpsValue?.let { " · ${it}fps" } ?: ""
+        val upscaleLabel = if (isUpscaling) " · Upscaled ${outW}×${outH}" else ""
+        val fpsLabel = settings.outputFps.fpsValue?.let {
+            if (isFrameBoosting) " · Synthesized ${it}fps" else " · ${it}fps"
+        } ?: ""
+
         val encoderNote = when {
             targetTrueHdr && settings.visionPqBypass && !capabilities.supportsDolbyVisionEncoder ->
-                "Vision PQ Bypass via 10-bit HEVC HDR (${capabilities.hevcEncoderName})$fpsLabel"
+                "Vision PQ Bypass via 10-bit HEVC HDR (${capabilities.hevcEncoderName})$upscaleLabel$fpsLabel"
             targetTrueHdr ->
-                "Hardware 10-bit HEVC HDR mastering (${capabilities.hevcEncoderName})$fpsLabel"
+                "Hardware 10-bit HEVC HDR mastering (${capabilities.hevcEncoderName})$upscaleLabel$fpsLabel"
             useHevc && settings.visionPqBypass && capabilities.canAttemptTrueHdrExport ->
-                "Vision PQ Bypass · HDR10+ encoder ready (SDR source → PQ master)$fpsLabel"
+                "Vision PQ Bypass · HDR10+ encoder ready (SDR→PQ master)$upscaleLabel$fpsLabel"
             useHevc ->
-                "HEVC H.265 cinema-graded master (${profile.colorSpaceLabel} look)$fpsLabel"
+                "HEVC H.265 cinema-graded master (${profile.colorSpaceLabel} look)$upscaleLabel$fpsLabel"
             else ->
-                "H.264 AVC high-bitrate cinema-graded master$fpsLabel"
+                "H.264 AVC high-bitrate cinema-graded master$upscaleLabel$fpsLabel"
         }
 
         val shouldKeepHdr = (settings.prefer10BitHdr || settings.visionPqBypass) && metadata.isAlreadyHdr
@@ -107,6 +118,10 @@ class HdrVideoExporter(private val context: Context) {
             outputFile = tempOutputFile,
             fileName = fileName,
             metadata = metadata,
+            outWidth = outW,
+            outHeight = outH,
+            isUpscaling = isUpscaling,
+            isFrameBoosting = isFrameBoosting,
             profile = profile,
             settings = settings,
             targetMime = mimeType,
@@ -131,6 +146,10 @@ class HdrVideoExporter(private val context: Context) {
         outputFile: File,
         fileName: String,
         metadata: VideoMetadata,
+        outWidth: Int,
+        outHeight: Int,
+        isUpscaling: Boolean,
+        isFrameBoosting: Boolean,
         profile: HdrProfile,
         settings: ColorGradeSettings,
         targetMime: String,
@@ -144,18 +163,36 @@ class HdrVideoExporter(private val context: Context) {
         onError: (message: String, detail: String?) -> Unit,
     ) {
         val effectsList = mutableListOf<Effect>()
-        settings.resolution.maxShortSide?.let { maxShort ->
-            val currentShort = minOf(metadata.width, metadata.height)
-            if (currentShort > maxShort || currentShort == 0) {
-                effectsList.add(Presentation.createForHeight(maxShort))
-            }
-        }
+
+        // 1. Apply real FPS conversion BEFORE upscaling to save 4x VRAM & run faster:
+        //    synthesize blended GPU frames when boosting (30 -> 60fps),
+        //    or drop frames cleanly when down-converting (60 -> 30/24fps).
         settings.outputFps.fpsValue?.let { targetFps ->
-            if (metadata.frameRate > targetFps + 1f) {
-                effectsList.add(FrameDropEffect.createDefaultFrameDropEffect(targetFps.toFloat()))
+            when {
+                isFrameBoosting -> effectsList.add(FrameRateBoostEffect(targetFps.toFloat()))
+                metadata.frameRate > targetFps + 1f ->
+                    effectsList.add(FrameDropEffect.createDefaultFrameDropEffect(targetFps.toFloat()))
             }
         }
-        effectsList.add(HdrToneCurveEffect(profile = profile, settings = settings))
+
+        // 2. Apply real resize / upscale (1080p -> 2K / 4K UHD) with even dimensions
+        if (settings.resolution != OutputResolution.ORIGINAL && outWidth > 0 && outHeight > 0) {
+            effectsList.add(
+                Presentation.createForWidthAndHeight(
+                    outWidth,
+                    outHeight,
+                    Presentation.LAYOUT_SCALE_TO_FIT,
+                ),
+            )
+        }
+
+        // 3. Apply HDR tone curve + 4-tap unsharp-mask clarity at full target resolution
+        val effectiveSettings = if (isUpscaling && settings.sharpness < 0.42f) {
+            settings.copy(sharpness = 0.42f)
+        } else {
+            settings
+        }
+        effectsList.add(HdrToneCurveEffect(profile = profile, settings = effectiveSettings))
 
         val mediaItem = MediaItem.fromUri(sourceUri)
         val editedMediaItem = EditedMediaItem.Builder(mediaItem)
@@ -168,7 +205,7 @@ class HdrVideoExporter(private val context: Context) {
             .setHdrMode(hdrMode)
             .build()
 
-        val targetBitrate = chooseTargetBitrate(metadata, settings.resolution, targetMime)
+        val targetBitrate = chooseTargetBitrate(outWidth, outH = outHeight, targetFps = settings.outputFps.fpsValue, mimeType = targetMime)
         val encoderSettings = VideoEncoderSettings.Builder()
             .setBitrate(targetBitrate)
             .build()
@@ -200,6 +237,8 @@ class HdrVideoExporter(private val context: Context) {
                         outputUriString = savedUri.toString(),
                         fileName = fileName,
                         outputSizeBytes = finalSize,
+                        outputWidth = outWidth,
+                        outputHeight = outHeight,
                         usedTrueHdrPath = actualUsedHdr,
                         encoderNote = if (!result.videoEncoderName.isNullOrBlank()) {
                             "$encoderNote · ${result.videoEncoderName}"
@@ -225,6 +264,10 @@ class HdrVideoExporter(private val context: Context) {
                         outputFile = outputFile,
                         fileName = fileName,
                         metadata = metadata,
+                        outWidth = outWidth,
+                        outHeight = outHeight,
+                        isUpscaling = isUpscaling,
+                        isFrameBoosting = isFrameBoosting,
                         profile = profile,
                         settings = settings,
                         targetMime = MimeTypes.VIDEO_H264,
@@ -311,19 +354,64 @@ class HdrVideoExporter(private val context: Context) {
         activeTempFile = null
     }
 
-    private fun chooseTargetBitrate(
+    private fun computeOutputDimensions(
         metadata: VideoMetadata,
         resolution: OutputResolution,
+        capabilities: DeviceHdrCapabilities,
+    ): Pair<Int, Int> {
+        val srcW = metadata.width.coerceAtLeast(1)
+        val srcH = metadata.height.coerceAtLeast(1)
+        val targetShort = resolution.maxShortSide ?: return Pair(makeEven(srcW), makeEven(srcH))
+
+        val isLandscape = srcW >= srcH
+        var outW: Int
+        var outH: Int
+        if (isLandscape) {
+            outH = targetShort
+            outW = ((srcW.toDouble() / srcH.toDouble()) * outH).toInt()
+        } else {
+            outW = targetShort
+            outH = ((srcH.toDouble() / srcW.toDouble()) * outW).toInt()
+        }
+
+        // Respect device hardware encoder max resolution if known (e.g., 3840x3840 on Snapdragon)
+        val maxW = capabilities.maxHevcWidth.takeIf { it >= 1280 } ?: 3840
+        val maxH = capabilities.maxHevcHeight.takeIf { it >= 1280 } ?: 3840
+        val maxDim = maxOf(maxW, maxH)
+        if (outW > maxDim) {
+            val scale = maxDim.toDouble() / outW.toDouble()
+            outW = maxDim
+            outH = (outH * scale).toInt()
+        }
+        if (outH > maxDim) {
+            val scale = maxDim.toDouble() / outH.toDouble()
+            outH = maxDim
+            outW = (outW * scale).toInt()
+        }
+        return Pair(makeEven(outW), makeEven(outH))
+    }
+
+    private fun makeEven(value: Int): Int {
+        val safe = value.coerceAtLeast(2)
+        return if (safe % 2 == 0) safe else safe - 1
+    }
+
+    private fun chooseTargetBitrate(
+        outW: Int,
+        outH: Int,
+        targetFps: Int?,
         mimeType: String,
     ): Int {
-        val maxSide = resolution.maxShortSide?.let { it * 16 / 9 } ?: maxOf(metadata.width, metadata.height)
+        val maxSide = maxOf(outW, outH)
         val baseBps = when {
-            maxSide >= 3800 -> 28_000_000
-            maxSide >= 2500 -> 18_000_000
-            maxSide >= 1900 -> 14_000_000
-            else -> 8_000_000
+            maxSide >= 3600 -> 42_000_000
+            maxSide >= 2400 -> 26_000_000
+            maxSide >= 1800 -> 16_000_000
+            else -> 9_000_000
         }
-        return if (mimeType == MimeTypes.VIDEO_H265) baseBps else (baseBps * 1.25f).toInt()
+        val fpsMul = if ((targetFps ?: 30) >= 55) 1.3f else 1.0f
+        val codecMul = if (mimeType == MimeTypes.VIDEO_H265) 1.0f else 1.25f
+        return (baseBps * fpsMul * codecMul).toInt().coerceAtMost(80_000_000)
     }
 
     private fun saveToGalleryOrProvider(tempFile: File, fileName: String): Uri {

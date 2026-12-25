@@ -47,6 +47,8 @@ private class HdrToneCurveShaderProgram(
 ) : BaseGlShaderProgram(/* useHighPrecisionColorComponents = */ useHdr, /* texturePoolCapacity = */ 1) {
 
     private val glProgram: GlProgram
+    private var texWidth: Int = 1920
+    private var texHeight: Int = 1080
 
     init {
         try {
@@ -63,7 +65,11 @@ private class HdrToneCurveShaderProgram(
         }
     }
 
-    override fun configure(inputWidth: Int, inputHeight: Int): Size = Size(inputWidth, inputHeight)
+    override fun configure(inputWidth: Int, inputHeight: Int): Size {
+        texWidth = inputWidth.coerceAtLeast(1)
+        texHeight = inputHeight.coerceAtLeast(1)
+        return Size(texWidth, texHeight)
+    }
 
     override fun drawFrame(inputTexId: Int, presentationTimeUs: Long) {
         try {
@@ -76,6 +82,11 @@ private class HdrToneCurveShaderProgram(
             glProgram.setFloatUniform("uSaturation", settings.saturation)
             glProgram.setFloatUniform("uWarmth", settings.warmth)
             glProgram.setFloatUniform("uGamutExpand", settings.gamutExpand)
+            glProgram.setFloatUniform("uSharpen", settings.sharpness.coerceIn(0f, 1f))
+            glProgram.setFloatsUniform(
+                "uTexelStep",
+                floatArrayOf(1f / texWidth.toFloat(), 1f / texHeight.toFloat()),
+            )
             glProgram.setFloatUniform(
                 "uProfileBias",
                 when (profile) {
@@ -126,6 +137,8 @@ private class HdrToneCurveShaderProgram(
             uniform float uSaturation;
             uniform float uWarmth;
             uniform float uGamutExpand;
+            uniform float uSharpen;
+            uniform vec2 uTexelStep;
             uniform float uProfileBias;
             uniform int uUseHdr;
             varying vec2 vTexSamplingCoord;
@@ -156,6 +169,19 @@ private class HdrToneCurveShaderProgram(
             void main() {
                 vec4 src = texture2D(uTexSampler, vTexSamplingCoord);
                 vec3 col = max(src.rgb, vec3(0.0));
+
+                // 0. GPU 4-tap unsharp-mask clarity pass (crisp edges for 2K/4K upscaling)
+                if (uSharpen > 0.01) {
+                    vec3 n = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0, -uTexelStep.y)).rgb;
+                    vec3 s = texture2D(uTexSampler, vTexSamplingCoord + vec2(0.0,  uTexelStep.y)).rgb;
+                    vec3 e = texture2D(uTexSampler, vTexSamplingCoord + vec2( uTexelStep.x, 0.0)).rgb;
+                    vec3 w = texture2D(uTexSampler, vTexSamplingCoord + vec2(-uTexelStep.x, 0.0)).rgb;
+                    vec3 blur = (n + s + e + w) * 0.25;
+                    vec3 detail = col - blur;
+                    // Soft clamp detail to avoid white haloing on high-contrast edges
+                    detail = clamp(detail, vec3(-0.18), vec3(0.18));
+                    col = max(col + detail * (uSharpen * 1.15), vec3(0.0));
+                }
 
                 // 1. Exposure lift in EV stops
                 col *= exp2(uExposureEv * 0.75);

@@ -352,18 +352,6 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                     )
                 }
                 viewModelScope.launch {
-                    val outputShortSide = state.settings.resolution.maxShortSide
-                    val outW = if (outputShortSide != null && minOf(video.width, video.height) > outputShortSide) {
-                        if (video.width >= video.height) (video.width * outputShortSide / video.height.coerceAtLeast(1)) else outputShortSide
-                    } else {
-                        video.width
-                    }
-                    val outH = if (outputShortSide != null && minOf(video.width, video.height) > outputShortSide) {
-                        if (video.height > video.width) (video.height * outputShortSide / video.width.coerceAtLeast(1)) else outputShortSide
-                    } else {
-                        video.height
-                    }
-
                     repository.saveRecord(
                         ConversionRecord(
                             title = result.fileName,
@@ -371,8 +359,8 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                             outputUri = result.outputUriString,
                             profileId = state.selectedProfile.id,
                             profileTitle = state.selectedProfile.title,
-                            width = outW,
-                            height = outH,
+                            width = result.outputWidth,
+                            height = result.outputHeight,
                             durationMs = video.durationMs,
                             outputSizeBytes = result.outputSizeBytes,
                             colorSpaceLabel = state.selectedProfile.colorSpaceLabel,
