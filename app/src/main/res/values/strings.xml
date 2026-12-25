@@ -1,0 +1,30 @@
+<resources>
+    <string name="app_name">PrismHDR</string>
+    <string name="tab_studio">Studio</string>
+    <string name="tab_library">Library</string>
+    <string name="tab_device">Device</string>
+    <string name="studio_tagline">CINEMA HDR MASTERING</string>
+    <string name="studio_hero_title">Transform Video Into\nLuminous HDR Cinema</string>
+    <string name="studio_hero_subtitle">Master SDR &amp; HDR clips with wide-gamut BT.2020 color grading, parametric PQ/HLG tone expansion, and hardware HEVC encoding.</string>
+    <string name="btn_select_video">Select Video</string>
+    <string name="btn_change_video">Change</string>
+    <string name="btn_master_export">Master &amp; Export HDR</string>
+    <string name="btn_cancel_export">Cancel</string>
+    <string name="btn_export_settings">Output</string>
+    <string name="btn_reset_grade">Reset</string>
+    <string name="label_before_sdr">ORIGINAL</string>
+    <string name="label_after_hdr">HDR MASTER</string>
+    <string name="label_mode_split">Compare</string>
+    <string name="label_mode_video">Playback</string>
+    <string name="label_waveform">LUMINANCE WAVEFORM</string>
+    <string name="label_profiles">HDR MASTERING PROFILES</string>
+    <string name="label_tuning">TONE &amp; COLOR GRADING</string>
+    <string name="library_title">Master Library</string>
+    <string name="library_subtitle">Exported videos saved on device</string>
+    <string name="library_empty_title">No Masters Exported Yet</string>
+    <string name="library_empty_body">Pick a clip in Studio, dial in your Vision PQ or HDR10 curve, and export to see it here.</string>
+    <string name="device_title">HDR Diagnostics</string>
+    <string name="device_subtitle">Hardware codec &amp; display report</string>
+    <string name="dolby_disclosure_title">About Dolby Vision &amp; Android HDR</string>
+    <string name="dolby_disclosure_body">Official Dolby Vision RPU encoding requires proprietary Dolby-licensed hardware encoders. PrismHDR delivers genuine 10-bit HEVC HDR10 (BT.2020 / ST 2084 PQ) and HLG wide-gamut mastering inspired by Dolby Vision cinema curves using your device\'s real MediaCodec hardware, plus transparent SDR cinema fallback when 10-bit encoding is unavailable.</string>
+</resources>

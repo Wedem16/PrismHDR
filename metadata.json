@@ -1,0 +1,6 @@
+{
+  "name": "PrismHDR",
+  "description": "Cinema-grade HDR video mastering studio with 10-bit HDR10, HLG, and Vision PQ grading powered by Media3 Transformer.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
