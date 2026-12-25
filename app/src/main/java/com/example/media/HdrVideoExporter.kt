@@ -14,6 +14,7 @@ import androidx.media3.common.Effect
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -67,7 +68,7 @@ class HdrVideoExporter(private val context: Context) {
         val startTimeMs = System.currentTimeMillis()
         val useHevc = settings.codec == OutputCodec.HEVC_H265 && capabilities.supportsHevcEncoder
         val mimeType = if (useHevc) MimeTypes.VIDEO_H265 else MimeTypes.VIDEO_H264
-        val targetTrueHdr = settings.prefer10BitHdr &&
+        val targetTrueHdr = (settings.prefer10BitHdr || settings.visionPqBypass) &&
             useHevc &&
             capabilities.canAttemptTrueHdrExport &&
             metadata.isAlreadyHdr
@@ -78,21 +79,29 @@ class HdrVideoExporter(private val context: Context) {
             .replace(Regex("[^A-Za-z0-9_-]"), "_")
             .take(28)
             .ifBlank { "Clip" }
-        val fileName = "${baseName}_${profile.id}_$timestamp.mp4"
+        val fpsTag = settings.outputFps.fpsValue?.let { "_${it}fps" } ?: ""
+        val fileName = "${baseName}_${profile.id}${fpsTag}_$timestamp.mp4"
 
         val exportDir = File(context.cacheDir, "exports").apply { mkdirs() }
         val tempOutputFile = File(exportDir, fileName)
         if (tempOutputFile.exists()) tempOutputFile.delete()
         activeTempFile = tempOutputFile
 
+        val fpsLabel = settings.outputFps.fpsValue?.let { " · ${it}fps" } ?: ""
         val encoderNote = when {
-            targetTrueHdr -> "Hardware 10-bit HEVC HDR mastering (${capabilities.hevcEncoderName})"
-            useHevc && settings.prefer10BitHdr && capabilities.canAttemptTrueHdrExport ->
-                "10-bit HEVC wide-gamut tone master (SDR source -> cinema PQ grade)"
-            useHevc -> "HEVC H.265 cinema-graded master (${profile.colorSpaceLabel} look)"
-            else -> "H.264 AVC high-bitrate cinema-graded master"
+            targetTrueHdr && settings.visionPqBypass && !capabilities.supportsDolbyVisionEncoder ->
+                "Vision PQ Bypass via 10-bit HEVC HDR (${capabilities.hevcEncoderName})$fpsLabel"
+            targetTrueHdr ->
+                "Hardware 10-bit HEVC HDR mastering (${capabilities.hevcEncoderName})$fpsLabel"
+            useHevc && settings.visionPqBypass && capabilities.canAttemptTrueHdrExport ->
+                "Vision PQ Bypass · HDR10+ encoder ready (SDR source → PQ master)$fpsLabel"
+            useHevc ->
+                "HEVC H.265 cinema-graded master (${profile.colorSpaceLabel} look)$fpsLabel"
+            else ->
+                "H.264 AVC high-bitrate cinema-graded master$fpsLabel"
         }
 
+        val shouldKeepHdr = (settings.prefer10BitHdr || settings.visionPqBypass) && metadata.isAlreadyHdr
         runTransformerAttempt(
             sourceUri = Uri.parse(metadata.uriString),
             outputFile = tempOutputFile,
@@ -101,13 +110,14 @@ class HdrVideoExporter(private val context: Context) {
             profile = profile,
             settings = settings,
             targetMime = mimeType,
-            hdrMode = if (settings.prefer10BitHdr && metadata.isAlreadyHdr) {
+            hdrMode = if (shouldKeepHdr) {
                 Composition.HDR_MODE_KEEP_HDR
             } else {
                 Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL
             },
             allowFallbackToAvc = useHevc,
-            usedTrueHdrPath = targetTrueHdr || (useHevc && capabilities.supportsHevcHdr10Encoder && settings.prefer10BitHdr),
+            usedTrueHdrPath = targetTrueHdr ||
+                (useHevc && capabilities.supportsHevcHdr10Encoder && (settings.prefer10BitHdr || settings.visionPqBypass)),
             encoderNote = encoderNote,
             startTimeMs = startTimeMs,
             onProgress = onProgress,
@@ -138,6 +148,11 @@ class HdrVideoExporter(private val context: Context) {
             val currentShort = minOf(metadata.width, metadata.height)
             if (currentShort > maxShort || currentShort == 0) {
                 effectsList.add(Presentation.createForHeight(maxShort))
+            }
+        }
+        settings.outputFps.fpsValue?.let { targetFps ->
+            if (metadata.frameRate > targetFps + 1f) {
+                effectsList.add(FrameDropEffect.createDefaultFrameDropEffect(targetFps.toFloat()))
             }
         }
         effectsList.add(HdrToneCurveEffect(profile = profile, settings = settings))

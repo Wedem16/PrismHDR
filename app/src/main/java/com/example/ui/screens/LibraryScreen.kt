@@ -65,11 +65,6 @@ fun LibraryScreen(
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(PrismCyan.copy(alpha = 0.05f), ObsidianVoid),
-                ),
-            )
             .padding(horizontal = 16.dp)
             .widthIn(max = 720.dp),
     ) {
@@ -152,8 +147,8 @@ fun LibraryScreen(
                         Button(
                             onClick = onGoToStudio,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = CinemaAmber,
-                                contentColor = ObsidianVoid,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                             modifier = Modifier
                                 .height(48.dp)

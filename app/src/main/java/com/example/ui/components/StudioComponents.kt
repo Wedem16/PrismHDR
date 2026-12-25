@@ -148,9 +148,9 @@ fun StudioBrandMark(
                 text = capabilities.summaryLabel.uppercase(),
                 style = MaterialTheme.typography.labelSmall,
                 color = if (capabilities.supportsHevcHdr10Encoder || capabilities.supportsHevcMain10) {
-                    PrismCyan
+                    MaterialTheme.colorScheme.secondary
                 } else {
-                    CinemaAmber
+                    MaterialTheme.colorScheme.primary
                 },
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -697,13 +697,13 @@ fun ExportStatusModalCard(
         label = "exportAccent",
     )
 
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(ObsidianVoid.copy(alpha = 0.80f))
-            .padding(24.dp),
-        contentAlignment = Alignment.Center,
-    ) {
+        Box(
+            modifier = modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.72f))
+                .padding(24.dp),
+            contentAlignment = Alignment.Center,
+        ) {
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
@@ -885,8 +885,8 @@ fun ExportStatusModalCard(
                             Button(
                                 onClick = { onShare(exportState.outputUriString) },
                                 colors = ButtonDefaults.buttonColors(
-                                    containerColor = CinemaAmber,
-                                    contentColor = ObsidianVoid,
+                                    containerColor = MaterialTheme.colorScheme.primary,
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
                                 ),
                                 modifier = Modifier
                                     .weight(1f)

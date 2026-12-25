@@ -108,6 +108,13 @@ enum class OutputResolution(val label: String, val shortLabel: String, val maxSh
     HD_720("720p HD Fast", "720p", 720),
 }
 
+enum class OutputFps(val label: String, val shortLabel: String, val fpsValue: Int?) {
+    SOURCE("Source FPS", "Source", null),
+    FPS_24("24 fps (Cinema)", "24 fps", 24),
+    FPS_30("30 fps (Standard)", "30 fps", 30),
+    FPS_60("60 fps (Smooth)", "60 fps", 60),
+}
+
 enum class MainTab(val labelResName: String) {
     STUDIO("Studio"),
     LIBRARY("Library"),
@@ -131,8 +138,18 @@ data class ColorGradeSettings(
     val targetNits: Int = 1000,        // 400, 600, 800, 1000, 1200, 1600
     val codec: OutputCodec = OutputCodec.HEVC_H265,
     val resolution: OutputResolution = OutputResolution.ORIGINAL,
+    val outputFps: OutputFps = OutputFps.SOURCE,
     val keepAudio: Boolean = true,
     val prefer10BitHdr: Boolean = true,
+    val visionPqBypass: Boolean = true,
+)
+
+@Immutable
+data class AppearanceSettings(
+    val themeMode: com.example.ui.theme.AppThemeMode = com.example.ui.theme.AppThemeMode.DARK,
+    val backgroundStyle: com.example.ui.theme.AppBackgroundStyle = com.example.ui.theme.AppBackgroundStyle.STUDIO_GLOW,
+    val customBackgroundUri: String? = null,
+    val backgroundOpacity: Float = 0.38f,
 )
 
 @Immutable

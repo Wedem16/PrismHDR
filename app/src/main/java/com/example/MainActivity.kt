@@ -15,7 +15,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
@@ -58,13 +58,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.data.ExportState
 import com.example.data.MainTab
+import com.example.ui.components.AppBackdrop
+import com.example.ui.components.AppearanceSettingsSheet
 import com.example.ui.components.ExportStatusModalCard
 import com.example.ui.components.OutputSettingsSheet
 import com.example.ui.screens.DeviceScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.StudioScreen
-import com.example.ui.theme.CinemaAmber
-import com.example.ui.theme.ObsidianVoid
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.PrismHdrTheme
 import com.example.viewmodel.StudioViewModel
 
@@ -76,8 +77,29 @@ class MainActivity : ComponentActivity() {
             navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         setContent {
-            PrismHdrTheme {
-                PrismHdrApp()
+            val viewModel: StudioViewModel = viewModel()
+            val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+            val systemDark = isSystemInDarkTheme()
+            val effectiveDark = when (uiState.appearance.themeMode) {
+                AppThemeMode.DARK -> true
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.SYSTEM -> systemDark
+            }
+
+            LaunchedEffect(effectiveDark) {
+                val style = if (effectiveDark) {
+                    SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(
+                        android.graphics.Color.TRANSPARENT,
+                        android.graphics.Color.TRANSPARENT,
+                    )
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
+
+            PrismHdrTheme(themeMode = uiState.appearance.themeMode) {
+                PrismHdrApp(viewModel = viewModel)
             }
         }
     }
@@ -117,7 +139,7 @@ private val NAV_ITEMS = listOf(
 
 @Composable
 fun PrismHdrApp(
-    viewModel: StudioViewModel = viewModel(),
+    viewModel: StudioViewModel,
 ) {
     val context = LocalContext.current
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -132,9 +154,23 @@ fun PrismHdrApp(
         }
     }
 
-    val openPicker = {
+    val backgroundPhotoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.PickVisualMedia(),
+    ) { uri ->
+        if (uri != null) {
+            viewModel.setCustomBackgroundImage(uri)
+        }
+    }
+
+    val openVideoPicker = {
         videoPickerLauncher.launch(
             PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.VideoOnly),
+        )
+    }
+
+    val openBackgroundPicker = {
+        backgroundPhotoLauncher.launch(
+            PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
         )
     }
 
@@ -159,22 +195,21 @@ fun PrismHdrApp(
         viewModel.selectTab(MainTab.STUDIO)
     }
 
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(ObsidianVoid),
-    ) {
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
         val useRail = maxWidth >= 600.dp
+
+        // Global custom background / theme gradient layer
+        AppBackdrop(appearance = uiState.appearance)
 
         Scaffold(
             modifier = Modifier.fillMaxSize(),
-            containerColor = ObsidianVoid,
+            containerColor = Color.Transparent,
             contentWindowInsets = WindowInsets.safeDrawing,
             snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
             bottomBar = {
                 if (!useRail) {
                     NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
                         windowInsets = WindowInsets.navigationBars,
                     ) {
                         NAV_ITEMS.forEach { item ->
@@ -190,9 +225,9 @@ fun PrismHdrApp(
                                 },
                                 label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationBarItemDefaults.colors(
-                                    selectedIconColor = ObsidianVoid,
-                                    selectedTextColor = CinemaAmber,
-                                    indicatorColor = CinemaAmber,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
@@ -210,7 +245,7 @@ fun PrismHdrApp(
             ) {
                 if (useRail) {
                     NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow.copy(alpha = 0.94f),
                         modifier = Modifier.fillMaxHeight(),
                     ) {
                         NAV_ITEMS.forEach { item ->
@@ -226,9 +261,9 @@ fun PrismHdrApp(
                                 },
                                 label = { Text(item.label, style = MaterialTheme.typography.labelSmall) },
                                 colors = NavigationRailItemDefaults.colors(
-                                    selectedIconColor = ObsidianVoid,
-                                    selectedTextColor = CinemaAmber,
-                                    indicatorColor = CinemaAmber,
+                                    selectedIconColor = MaterialTheme.colorScheme.onPrimary,
+                                    selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    indicatorColor = MaterialTheme.colorScheme.primary,
                                     unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                 ),
@@ -251,7 +286,7 @@ fun PrismHdrApp(
                         when (tab) {
                             MainTab.STUDIO -> StudioScreen(
                                 uiState = uiState,
-                                onPickVideo = openPicker,
+                                onPickVideo = openVideoPicker,
                                 onSelectProfile = viewModel::selectProfile,
                                 onResetGrade = viewModel::resetGradingToProfile,
                                 onUpdateSettings = viewModel::updateGradeSettings,
@@ -259,6 +294,7 @@ fun PrismHdrApp(
                                 onPreviewModeChange = viewModel::setPreviewMode,
                                 onScrubTime = viewModel::scrubPreviewTime,
                                 onOpenOutputSettings = { viewModel.setShowOutputSheet(true) },
+                                onOpenAppearance = { viewModel.setShowAppearanceSheet(true) },
                                 onExportClick = viewModel::startExport,
                             )
 
@@ -273,6 +309,14 @@ fun PrismHdrApp(
 
                             MainTab.DEVICE -> DeviceScreen(
                                 capabilities = uiState.capabilities,
+                                visionPqBypassEnabled = uiState.settings.visionPqBypass,
+                                appearance = uiState.appearance,
+                                onToggleVisionPqBypass = viewModel::toggleVisionPqBypass,
+                                onSelectThemeMode = viewModel::updateThemeMode,
+                                onSelectBackgroundStyle = viewModel::updateBackgroundStyle,
+                                onPickBackgroundPhoto = openBackgroundPicker,
+                                onClearBackgroundPhoto = viewModel::clearCustomBackground,
+                                onBackgroundOpacityChange = viewModel::updateBackgroundOpacity,
                             )
                         }
                     }
@@ -280,14 +324,16 @@ fun PrismHdrApp(
             }
         }
 
-        // Output settings sheet
+        // Output settings sheet (codec, resolution, FPS, nits, Vision PQ bypass)
         if (uiState.showOutputSheet) {
             OutputSettingsSheet(
                 settings = uiState.settings,
                 capabilities = uiState.capabilities,
                 onSelectCodec = viewModel::updateCodec,
                 onSelectResolution = viewModel::updateResolution,
+                onSelectFps = viewModel::updateOutputFps,
                 onSelectNits = viewModel::updateTargetNits,
+                onToggleVisionPqBypass = viewModel::toggleVisionPqBypass,
                 onToggleKeepAudio = { keep ->
                     viewModel.updateGradeSettings { it.copy(keepAudio = keep) }
                 },
@@ -295,6 +341,19 @@ fun PrismHdrApp(
                     viewModel.updateGradeSettings { it.copy(prefer10BitHdr = pref) }
                 },
                 onDismiss = { viewModel.setShowOutputSheet(false) },
+            )
+        }
+
+        // Appearance settings sheet (Dark / Light / Auto + background styles & custom photo)
+        if (uiState.showAppearanceSheet) {
+            AppearanceSettingsSheet(
+                appearance = uiState.appearance,
+                onSelectThemeMode = viewModel::updateThemeMode,
+                onSelectBackgroundStyle = viewModel::updateBackgroundStyle,
+                onPickBackgroundPhoto = openBackgroundPicker,
+                onClearBackgroundPhoto = viewModel::clearCustomBackground,
+                onOpacityChange = viewModel::updateBackgroundOpacity,
+                onDismiss = { viewModel.setShowAppearanceSheet(false) },
             )
         }
 

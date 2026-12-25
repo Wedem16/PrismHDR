@@ -27,6 +27,7 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Hd
 import androidx.compose.material.icons.rounded.MovieCreation
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.VideoLibrary
@@ -34,6 +35,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedButton
@@ -86,22 +88,14 @@ fun StudioScreen(
     onPreviewModeChange: (PreviewMode) -> Unit,
     onScrubTime: (Long) -> Unit,
     onOpenOutputSettings: () -> Unit,
+    onOpenAppearance: () -> Unit,
     onExportClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.radialGradient(
-                    colors = listOf(
-                        CinemaAmber.copy(alpha = 0.08f),
-                        PrismCyan.copy(alpha = 0.04f),
-                        ObsidianVoid,
-                    ),
-                    radius = 1200f,
-                ),
-            ),
+            .background(Color.Transparent),
     ) {
         if (uiState.isLoadingVideo) {
             Column(
@@ -125,6 +119,7 @@ fun StudioScreen(
                 uiState = uiState,
                 onSplitChange = onSplitChange,
                 onPickVideo = onPickVideo,
+                onOpenAppearance = onOpenAppearance,
             )
         } else {
             Column(modifier = Modifier.fillMaxSize()) {
@@ -160,20 +155,32 @@ fun StudioScreen(
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
-                        OutlinedButton(
-                            onClick = onPickVideo,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                            modifier = Modifier
-                                .height(48.dp)
-                                .testTag("change_video_button"),
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.FolderOpen,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp),
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.btn_change_video))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            IconButton(
+                                onClick = onOpenAppearance,
+                                modifier = Modifier.testTag("studio_appearance_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Palette,
+                                    contentDescription = "Theme and background",
+                                    tint = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                            OutlinedButton(
+                                onClick = onPickVideo,
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                                modifier = Modifier
+                                    .height(48.dp)
+                                    .testTag("change_video_button"),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.FolderOpen,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text(stringResource(R.string.btn_change_video))
+                            }
                         }
                     }
 
@@ -353,15 +360,16 @@ fun StudioScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "${uiState.settings.codec.shortLabel} · ${uiState.settings.resolution.shortLabel}",
+                                text = "${uiState.settings.codec.shortLabel} · ${uiState.settings.resolution.shortLabel}${if (uiState.settings.outputFps.fpsValue != null) " · ${uiState.settings.outputFps.fpsValue}f" else ""}",
                                 style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
                             )
                         }
                         Button(
                             onClick = onExportClick,
                             colors = ButtonDefaults.buttonColors(
-                                containerColor = CinemaAmber,
-                                contentColor = ObsidianVoid,
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
                             ),
                             shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
@@ -394,6 +402,7 @@ private fun EmptyHeroStudio(
     uiState: StudioUiState,
     onSplitChange: (Float) -> Unit,
     onPickVideo: () -> Unit,
+    onOpenAppearance: () -> Unit,
 ) {
     Column(
         modifier = Modifier
@@ -405,7 +414,23 @@ private fun EmptyHeroStudio(
     ) {
         Spacer(modifier = Modifier.height(10.dp))
 
-        StudioBrandMark(capabilities = uiState.capabilities)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            StudioBrandMark(capabilities = uiState.capabilities)
+            IconButton(
+                onClick = onOpenAppearance,
+                modifier = Modifier.testTag("hero_appearance_button"),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Palette,
+                    contentDescription = "Theme and background",
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
 
         HeroSplitBanner(
             splitRatio = uiState.splitRatio,
@@ -416,7 +441,7 @@ private fun EmptyHeroStudio(
             Text(
                 text = stringResource(R.string.studio_tagline),
                 style = MaterialTheme.typography.labelSmall,
-                color = CinemaAmber,
+                color = MaterialTheme.colorScheme.primary,
             )
             Text(
                 text = stringResource(R.string.studio_hero_title),
@@ -435,8 +460,8 @@ private fun EmptyHeroStudio(
             onClick = onPickVideo,
             shape = RoundedCornerShape(18.dp),
             colors = ButtonDefaults.buttonColors(
-                containerColor = CinemaAmber,
-                contentColor = ObsidianVoid,
+                containerColor = MaterialTheme.colorScheme.primary,
+                contentColor = MaterialTheme.colorScheme.onPrimary,
             ),
             modifier = Modifier
                 .fillMaxWidth()

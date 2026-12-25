@@ -6,12 +6,15 @@ import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.util.UnstableApi
+import com.example.data.AppearancePreferences
+import com.example.data.AppearanceSettings
 import com.example.data.ColorGradeSettings
 import com.example.data.DeviceHdrCapabilities
 import com.example.data.ExportState
 import com.example.data.HdrProfile
 import com.example.data.MainTab
 import com.example.data.OutputCodec
+import com.example.data.OutputFps
 import com.example.data.OutputResolution
 import com.example.data.PreviewMode
 import com.example.data.VideoMetadata
@@ -22,6 +25,8 @@ import com.example.data.local.PrismDatabase
 import com.example.media.DeviceHdrInspector
 import com.example.media.HdrPreviewProcessor
 import com.example.media.HdrVideoExporter
+import com.example.ui.theme.AppBackgroundStyle
+import com.example.ui.theme.AppThemeMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -49,6 +54,8 @@ data class StudioUiState(
     val waveform: WaveformData = WaveformData(),
     val exportState: ExportState = ExportState.Idle,
     val showOutputSheet: Boolean = false,
+    val showAppearanceSheet: Boolean = false,
+    val appearance: AppearanceSettings = AppearanceSettings(),
     val snackbarMessage: String? = null,
 )
 
@@ -56,10 +63,18 @@ data class StudioUiState(
 class StudioViewModel(application: Application) : AndroidViewModel(application) {
 
     private val appContext = application.applicationContext
+    private val preferences = AppearancePreferences(appContext)
     private val repository = ConversionRepository(PrismDatabase.getInstance(appContext).conversionDao())
     private val exporter = HdrVideoExporter(appContext)
 
-    private val _uiState = MutableStateFlow(StudioUiState())
+    private val _uiState = MutableStateFlow(
+        StudioUiState(
+            appearance = preferences.loadAppearance(),
+            settings = HdrProfile.VISION_PQ.defaultSettings.copy(
+                visionPqBypass = preferences.loadVisionPqBypass(),
+            ),
+        ),
+    )
     val uiState: StateFlow<StudioUiState> = _uiState.asStateFlow()
 
     val historyRecords: StateFlow<List<ConversionRecord>> = repository.allRecords
@@ -137,8 +152,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
                 settings = profile.defaultSettings.copy(
                     codec = preserved.codec,
                     resolution = preserved.resolution,
+                    outputFps = preserved.outputFps,
                     keepAudio = preserved.keepAudio,
                     prefer10BitHdr = preserved.prefer10BitHdr,
+                    visionPqBypass = preserved.visionPqBypass,
                 ),
             )
         }
@@ -160,6 +177,10 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
         _uiState.update { it.copy(settings = it.settings.copy(resolution = resolution)) }
     }
 
+    fun updateOutputFps(fps: OutputFps) {
+        _uiState.update { it.copy(settings = it.settings.copy(outputFps = fps)) }
+    }
+
     fun updateCodec(codec: OutputCodec) {
         _uiState.update { it.copy(settings = it.settings.copy(codec = codec)) }
     }
@@ -167,6 +188,79 @@ class StudioViewModel(application: Application) : AndroidViewModel(application) 
     fun updateTargetNits(nits: Int) {
         _uiState.update { it.copy(settings = it.settings.copy(targetNits = nits)) }
         scheduleGradeUpdate(immediate = true)
+    }
+
+    fun toggleVisionPqBypass(enabled: Boolean) {
+        preferences.saveVisionPqBypass(enabled)
+        _uiState.update {
+            it.copy(
+                settings = it.settings.copy(visionPqBypass = enabled),
+                snackbarMessage = if (enabled) {
+                    "Vision PQ Bypass ON (uses hardware HDR10+ pipeline)"
+                } else {
+                    "Vision PQ Bypass OFF"
+                },
+            )
+        }
+    }
+
+    fun setShowAppearanceSheet(show: Boolean) {
+        _uiState.update { it.copy(showAppearanceSheet = show) }
+    }
+
+    fun updateThemeMode(mode: AppThemeMode) {
+        _uiState.update { state ->
+            val updated = state.appearance.copy(themeMode = mode)
+            preferences.saveAppearance(updated)
+            state.copy(appearance = updated)
+        }
+    }
+
+    fun updateBackgroundStyle(style: AppBackgroundStyle) {
+        _uiState.update { state ->
+            val updated = state.appearance.copy(backgroundStyle = style)
+            preferences.saveAppearance(updated)
+            state.copy(appearance = updated)
+        }
+    }
+
+    fun setCustomBackgroundImage(uri: Uri) {
+        runCatching {
+            appContext.contentResolver.takePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+            )
+        }
+        _uiState.update { state ->
+            val updated = state.appearance.copy(
+                backgroundStyle = AppBackgroundStyle.CUSTOM_IMAGE,
+                customBackgroundUri = uri.toString(),
+            )
+            preferences.saveAppearance(updated)
+            state.copy(
+                appearance = updated,
+                snackbarMessage = "Custom background updated",
+            )
+        }
+    }
+
+    fun clearCustomBackground() {
+        _uiState.update { state ->
+            val updated = state.appearance.copy(
+                backgroundStyle = AppBackgroundStyle.STUDIO_GLOW,
+                customBackgroundUri = null,
+            )
+            preferences.saveAppearance(updated)
+            state.copy(appearance = updated)
+        }
+    }
+
+    fun updateBackgroundOpacity(opacity: Float) {
+        _uiState.update { state ->
+            val updated = state.appearance.copy(backgroundOpacity = opacity.coerceIn(0.10f, 0.85f))
+            preferences.saveAppearance(updated)
+            state.copy(appearance = updated)
+        }
     }
 
     fun setPreviewMode(mode: PreviewMode) {

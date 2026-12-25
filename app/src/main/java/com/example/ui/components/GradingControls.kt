@@ -40,10 +40,12 @@ import com.example.data.ColorGradeSettings
 import com.example.data.DeviceHdrCapabilities
 import com.example.data.HdrProfile
 import com.example.data.OutputCodec
+import com.example.data.OutputFps
 import com.example.data.OutputResolution
 import com.example.ui.theme.CinemaAmber
 import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PrismCyan
+import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SpectralViolet
 import com.example.ui.util.formatSignedEv
 import com.example.ui.util.formatSignedPct
@@ -257,7 +259,9 @@ fun OutputSettingsSheet(
     capabilities: DeviceHdrCapabilities,
     onSelectCodec: (OutputCodec) -> Unit,
     onSelectResolution: (OutputResolution) -> Unit,
+    onSelectFps: (OutputFps) -> Unit,
     onSelectNits: (Int) -> Unit,
+    onToggleVisionPqBypass: (Boolean) -> Unit,
     onToggleKeepAudio: (Boolean) -> Unit,
     onTogglePrefer10Bit: (Boolean) -> Unit,
     onDismiss: () -> Unit,
@@ -362,7 +366,50 @@ fun OutputSettingsSheet(
                 }
             }
 
+            // Target Frame Rate (FPS)
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "FRAME RATE (FPS)",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    OutputFps.entries.forEach { fps ->
+                        FilterChip(
+                            selected = settings.outputFps == fps,
+                            onClick = { onSelectFps(fps) },
+                            label = {
+                                Text(
+                                    text = if (fps == OutputFps.SOURCE) "Source" else "${fps.fpsValue}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = SignalEmerald.copy(alpha = 0.22f),
+                                selectedLabelColor = SignalEmerald,
+                            ),
+                            modifier = Modifier.testTag("fps_chip_${fps.name.lowercase()}"),
+                        )
+                    }
+                }
+            }
+
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+            ToggleRow(
+                title = "Vision PQ Bypass (HDR10+ Pipeline)",
+                subtitle = if (capabilities.supportsHevcHdr10PlusEncoder || capabilities.supportsHevcHdr10Encoder) {
+                    "Routes Dolby-style Vision PQ grades through your device's real ${capabilities.hevcEncoderName} 10-bit HDR10+ encoder."
+                } else {
+                    "Runs cinema PQ tone mapping when native Dolby Vision hardware is absent."
+                },
+                checked = settings.visionPqBypass,
+                onCheckedChange = onToggleVisionPqBypass,
+                testTag = "switch_vision_pq_bypass",
+            )
 
             ToggleRow(
                 title = "Prefer 10-bit HDR Pipeline",

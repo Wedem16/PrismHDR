@@ -1,7 +1,6 @@
 package com.example.ui.screens
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,28 +15,36 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.Monitor
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.RemoveCircleOutline
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.R
+import com.example.data.AppearanceSettings
 import com.example.data.DeviceHdrCapabilities
+import com.example.ui.components.ThemeAndBackgroundControls
+import com.example.ui.theme.AppBackgroundStyle
+import com.example.ui.theme.AppThemeMode
 import com.example.ui.theme.CinemaAmber
-import com.example.ui.theme.ObsidianVoid
 import com.example.ui.theme.PrismCyan
 import com.example.ui.theme.SignalEmerald
 import com.example.ui.theme.SpectralViolet
@@ -46,16 +53,21 @@ import kotlin.math.roundToInt
 @Composable
 fun DeviceScreen(
     capabilities: DeviceHdrCapabilities,
+    visionPqBypassEnabled: Boolean,
+    appearance: AppearanceSettings,
+    onToggleVisionPqBypass: (Boolean) -> Unit,
+    onSelectThemeMode: (AppThemeMode) -> Unit,
+    onSelectBackgroundStyle: (AppBackgroundStyle) -> Unit,
+    onPickBackgroundPhoto: () -> Unit,
+    onClearBackgroundPhoto: () -> Unit,
+    onBackgroundOpacityChange: (Float) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val bypassActive = visionPqBypassEnabled && (capabilities.canAttemptTrueHdrExport || capabilities.supportsHevcEncoder)
+
     Column(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(SpectralViolet.copy(alpha = 0.06f), ObsidianVoid),
-                ),
-            )
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp)
             .widthIn(max = 720.dp),
@@ -108,6 +120,87 @@ fun DeviceScreen(
             }
         }
 
+        // Vision PQ Bypass Card (Honest, functional HDR10+ routing)
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainer,
+            border = BorderStroke(
+                1.dp,
+                if (bypassActive) SignalEmerald.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant,
+            ),
+        ) {
+            Column(
+                modifier = Modifier.padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f).padding(end = 8.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.AutoAwesome,
+                            contentDescription = null,
+                            tint = if (bypassActive) SignalEmerald else CinemaAmber,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column {
+                            Text(
+                                text = "Vision PQ Bypass",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = if (bypassActive) {
+                                    "ACTIVE · Using 10-bit HDR10+ hardware"
+                                } else {
+                                    "OFF · Standard pipeline"
+                                },
+                                style = MaterialTheme.typography.labelSmall,
+                                color = if (bypassActive) SignalEmerald else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                    Switch(
+                        checked = visionPqBypassEnabled,
+                        onCheckedChange = onToggleVisionPqBypass,
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                            checkedTrackColor = SignalEmerald,
+                        ),
+                        modifier = Modifier.testTag("device_vision_bypass_switch"),
+                    )
+                }
+                Text(
+                    text = "Routes Dolby-style Vision PQ grades directly through your device's real ${capabilities.hevcEncoderName} hardware encoder. Native Dolby Vision hardware rows below remain accurately reported from Android.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+
+        // Theme & Background Customization Card
+        DiagnosticSectionCard(
+            icon = Icons.Rounded.Palette,
+            title = "Theme & Background",
+            accent = MaterialTheme.colorScheme.primary,
+        ) {
+            ThemeAndBackgroundControls(
+                appearance = appearance,
+                onSelectThemeMode = onSelectThemeMode,
+                onSelectBackgroundStyle = onSelectBackgroundStyle,
+                onPickBackgroundPhoto = onPickBackgroundPhoto,
+                onClearBackgroundPhoto = onClearBackgroundPhoto,
+                onOpacityChange = onBackgroundOpacityChange,
+            )
+        }
+
         // Display HDR Panel Capabilities
         DiagnosticSectionCard(
             icon = Icons.Rounded.Monitor,
@@ -133,7 +226,7 @@ fun DeviceScreen(
                     Text(
                         text = "${capabilities.displayMaxLuminanceNits.roundToInt()} nits",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = CinemaAmber,
+                        color = MaterialTheme.colorScheme.primary,
                     )
                 }
             }
@@ -143,7 +236,7 @@ fun DeviceScreen(
         DiagnosticSectionCard(
             icon = Icons.Rounded.Memory,
             title = "MediaCodec Hardware",
-            accent = CinemaAmber,
+            accent = MaterialTheme.colorScheme.primary,
         ) {
             CapabilityRow("HEVC (H.265) Encoder", capabilities.supportsHevcEncoder)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
@@ -153,9 +246,11 @@ fun DeviceScreen(
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             CapabilityRow("HEVC HDR10+ Encoder", capabilities.supportsHevcHdr10PlusEncoder)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            CapabilityRow("Dolby Vision Decoder", capabilities.supportsDolbyVisionDecoder)
+            CapabilityRow("Dolby Vision Decoder (HW)", capabilities.supportsDolbyVisionDecoder)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-            CapabilityRow("Dolby Vision Encoder", capabilities.supportsDolbyVisionEncoder)
+            CapabilityRow("Dolby Vision Encoder (HW)", capabilities.supportsDolbyVisionEncoder)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            CapabilityRow("Vision PQ Bypass Mode", bypassActive)
             if (capabilities.maxHevcWidth > 0 && capabilities.maxHevcHeight > 0) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(
@@ -168,7 +263,7 @@ fun DeviceScreen(
                     Text(
                         text = "${capabilities.maxHevcWidth}×${capabilities.maxHevcHeight}",
                         style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
-                        color = PrismCyan,
+                        color = MaterialTheme.colorScheme.secondary,
                     )
                 }
             }
@@ -215,7 +310,7 @@ fun DeviceScreen(
 private fun DiagnosticSectionCard(
     icon: ImageVector,
     title: String,
-    accent: androidx.compose.ui.graphics.Color,
+    accent: Color,
     content: @Composable () -> Unit,
 ) {
     Surface(
