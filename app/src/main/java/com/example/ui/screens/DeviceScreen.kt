@@ -251,6 +251,28 @@ fun DeviceScreen(
             CapabilityRow("Dolby Vision Encoder (HW)", capabilities.supportsDolbyVisionEncoder)
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             CapabilityRow("Vision PQ Bypass Mode", bypassActive)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            CapabilityRow("HEVC 4K30 (MediaCodec)", capabilities.supportsHevc4k30Encoder)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            CapabilityRow("HEVC 4K60 (MediaCodec)", capabilities.supportsHevc4k60Encoder)
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+            CapabilityRow("4K60 Pipeline Unlock", capabilities.canUnlock4k60Hevc)
+            if (capabilities.maxHevcFrameRateAt4k > 0.0) {
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text("Max 4K Rate", style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        text = "${capabilities.maxHevcFrameRateAt4k.roundToInt()} fps",
+                        style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                        color = SignalEmerald,
+                    )
+                }
+            }
             if (capabilities.maxHevcWidth > 0 && capabilities.maxHevcHeight > 0) {
                 HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Row(

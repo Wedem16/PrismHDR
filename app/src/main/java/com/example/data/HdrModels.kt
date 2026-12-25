@@ -119,9 +119,39 @@ enum class OutputFps(val label: String, val shortLabel: String, val fpsValue: In
 
 enum class MainTab(val labelResName: String) {
     STUDIO("Studio"),
+    CAMERA("Camera"),
     LIBRARY("Library"),
     DEVICE("Device"),
 }
+
+enum class CameraCapturePath(val hudLabel: String) {
+    IDLE("STANDBY"),
+    NATIVE_4K60("NATIVE 4K60"),
+    HIGHSPEED_60("HIGHSPEED 60"),
+    GPU_UPSCALE_4K60("GPU UPSCALE 4K60"),
+    NATIVE_4K30("NATIVE 4K30"),
+    NATIVE_1080P("NATIVE 1080P"),
+}
+
+enum class CameraResolution(val label: String, val width: Int, val height: Int) {
+    UHD_4K("4K", 3840, 2160),
+    FHD_1080("1080p", 1920, 1080),
+}
+
+enum class CameraTargetFps(val label: String, val fps: Int) {
+    FPS_60("60 fps", 60),
+    FPS_30("30 fps", 30),
+}
+
+@Immutable
+data class CameraRecordingConfig(
+    val resolution: CameraResolution = CameraResolution.UHD_4K,
+    val targetFps: CameraTargetFps = CameraTargetFps.FPS_60,
+    val visionPqHdr: Boolean = true,
+    val bitrateMbps: Int = 65,
+    val useFrontCamera: Boolean = false,
+    val recordAudio: Boolean = true,
+)
 
 enum class PreviewMode {
     COMPARE,
@@ -197,6 +227,9 @@ data class DeviceHdrCapabilities(
     val supportsHevcMain10: Boolean = false,
     val supportsHevcHdr10Encoder: Boolean = false,
     val supportsHevcHdr10PlusEncoder: Boolean = false,
+    val supportsHevc4k30Encoder: Boolean = false,
+    val supportsHevc4k60Encoder: Boolean = false,
+    val maxHevcFrameRateAt4k: Double = 0.0,
     val supportsDolbyVisionDecoder: Boolean = false,
     val supportsDolbyVisionEncoder: Boolean = false,
     val displaySupportsHdr10: Boolean = false,
@@ -213,8 +246,16 @@ data class DeviceHdrCapabilities(
     val canAttemptTrueHdrExport: Boolean
         get() = apiLevel >= 33 && (supportsHevcHdr10Encoder || supportsHevcMain10)
 
+    /**
+     * Direct MediaCodec-based 4K60 unlock check — deliberately ignores Dolby Vision HW
+     * and legacy CamcorderProfile caps.
+     */
+    val canUnlock4k60Hevc: Boolean
+        get() = supportsHevcEncoder && (supportsHevc4k60Encoder || (maxHevcWidth >= 3840 && maxHevcHeight >= 2160))
+
     val summaryLabel: String
         get() = when {
+            supportsHevcHdr10PlusEncoder && canUnlock4k60Hevc -> "4K60 HDR10+ Ready"
             supportsHevcHdr10PlusEncoder -> "HDR10+ Hardware Ready"
             supportsHevcHdr10Encoder -> "10-bit HDR10 Ready"
             supportsHevcMain10 -> "HEVC Main10 Ready"

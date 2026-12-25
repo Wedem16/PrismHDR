@@ -27,6 +27,9 @@ object DeviceHdrInspector {
         var supportsHevcMain10 = false
         var supportsHevcHdr10Encoder = false
         var supportsHevcHdr10PlusEncoder = false
+        var supportsHevc4k30Encoder = false
+        var supportsHevc4k60Encoder = false
+        var maxHevcFrameRateAt4k = 0.0
         var supportsDolbyVisionDecoder = false
         var supportsDolbyVisionEncoder = false
         var maxHevcWidth = 0
@@ -59,6 +62,25 @@ object DeviceHdrInspector {
                             if (w * h > maxHevcWidth * maxHevcHeight) {
                                 maxHevcWidth = w
                                 maxHevcHeight = h
+                            }
+                            if (vCaps.isSizeSupported(3840, 2160)) {
+                                if (vCaps.areSizeAndRateSupported(3840, 2160, 30.0)) {
+                                    supportsHevc4k30Encoder = true
+                                }
+                                if (vCaps.areSizeAndRateSupported(3840, 2160, 60.0)) {
+                                    supportsHevc4k60Encoder = true
+                                }
+                                val rateUpper = runCatching {
+                                    vCaps.getSupportedFrameRatesFor(3840, 2160).upper
+                                }.getOrDefault(0.0)
+                                if (rateUpper > maxHevcFrameRateAt4k) {
+                                    maxHevcFrameRateAt4k = rateUpper
+                                }
+                            } else if (w >= 3840 && h >= 2160) {
+                                // Some HALs declare square bounds (e.g. 3840x3840) where size/rate helper varies.
+                                supportsHevc4k30Encoder = true
+                                supportsHevc4k60Encoder = supportsHevc4k60Encoder ||
+                                    runCatching { vCaps.areSizeAndRateSupported(3840, 2160, 60.0) }.getOrDefault(false)
                             }
                         }
 
@@ -125,6 +147,9 @@ object DeviceHdrInspector {
             supportsHevcMain10 = supportsHevcMain10,
             supportsHevcHdr10Encoder = supportsHevcHdr10Encoder,
             supportsHevcHdr10PlusEncoder = supportsHevcHdr10PlusEncoder,
+            supportsHevc4k30Encoder = supportsHevc4k30Encoder,
+            supportsHevc4k60Encoder = supportsHevc4k60Encoder,
+            maxHevcFrameRateAt4k = maxHevcFrameRateAt4k,
             supportsDolbyVisionDecoder = supportsDolbyVisionDecoder,
             supportsDolbyVisionEncoder = supportsDolbyVisionEncoder,
             displaySupportsHdr10 = displayHdr10,

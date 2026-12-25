@@ -29,9 +29,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Memory
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Memory
 import androidx.compose.material.icons.rounded.VideoLibrary
+import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
@@ -62,6 +64,7 @@ import com.example.ui.components.AppBackdrop
 import com.example.ui.components.AppearanceSettingsSheet
 import com.example.ui.components.ExportStatusModalCard
 import com.example.ui.components.OutputSettingsSheet
+import com.example.ui.screens.CameraScreen
 import com.example.ui.screens.DeviceScreen
 import com.example.ui.screens.LibraryScreen
 import com.example.ui.screens.StudioScreen
@@ -120,6 +123,13 @@ private val NAV_ITEMS = listOf(
         selectedIcon = Icons.Rounded.AutoAwesome,
         unselectedIcon = Icons.Outlined.AutoAwesome,
         testTag = "nav_tab_studio",
+    ),
+    NavDestination(
+        tab = MainTab.CAMERA,
+        label = "Camera",
+        selectedIcon = Icons.Rounded.Videocam,
+        unselectedIcon = Icons.Outlined.Videocam,
+        testTag = "nav_tab_camera",
     ),
     NavDestination(
         tab = MainTab.LIBRARY,
@@ -296,6 +306,13 @@ fun PrismHdrApp(
                                 onOpenOutputSettings = { viewModel.setShowOutputSheet(true) },
                                 onOpenAppearance = { viewModel.setShowAppearanceSheet(true) },
                                 onExportClick = viewModel::startExport,
+                            )
+
+                            MainTab.CAMERA -> CameraScreen(
+                                capabilities = uiState.capabilities,
+                                config = uiState.cameraConfig,
+                                onUpdateConfig = viewModel::updateCameraConfig,
+                                onRecordingSaved = viewModel::saveCameraRecording,
                             )
 
                             MainTab.LIBRARY -> LibraryScreen(
